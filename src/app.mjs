@@ -1,0 +1,91 @@
+import { seed } from "./data.mjs";
+
+const json = (res, code, body) => {
+  const text = JSON.stringify(body);
+  res.writeHead(code, { "content-type": "application/json", "content-length": Buffer.byteLength(text) });
+  res.end(text);
+};
+const problem = (res, code, title, detail) => json(res, code, { title, detail, status: code });
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 64 * 1024) throw Object.assign(new Error("body too large"), { code: 413 });
+    chunks.push(c);
+  }
+  if (!chunks.length) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw Object.assign(new Error("invalid JSON"), { code: 400 }); }
+}
+
+// Returns a request handler bound to its own in-memory state.
+export function createApp({ enableAdmin = false, openapi = "" } = {}) {
+  let db = seed();
+
+  return async function handle(req, res) {
+    const url = new URL(req.url, "http://x");
+    const parts = url.pathname.split("/").filter(Boolean);
+    const m = req.method;
+    try {
+      if (m === "GET" && url.pathname === "/healthz") return json(res, 200, { status: "ok" });
+      if (m === "GET" && url.pathname === "/openapi.yaml") {
+        res.writeHead(200, { "content-type": "application/yaml" });
+        return res.end(openapi);
+      }
+      if (parts[0] !== "v1") return problem(res, 404, "Not found", url.pathname);
+
+      if (m === "GET" && parts[1] === "holds" && parts.length === 2) {
+        const status = url.searchParams.get("status");
+        const stage = url.searchParams.get("stage");
+        let list = Object.values(db.holds);
+        if (status) list = list.filter((h) => h.status === status);
+        if (stage) list = list.filter((h) => h.stage === stage);
+        return json(res, 200, { items: list });
+      }
+      if (parts[1] === "holds" && parts.length >= 3) {
+        const hold = db.holds[parts[2]];
+        if (!hold) return problem(res, 404, "Hold not found", parts[2]);
+        if (m === "GET" && parts.length === 3) return json(res, 200, hold);
+        if (m === "POST" && parts[3] === "notes") {
+          const b = await readJson(req);
+          if (!b.author || !b.text) return problem(res, 400, "Invalid note", "author and text are required");
+          const note = { author: String(b.author), text: String(b.text).slice(0, 2000), at: new Date().toISOString() };
+          hold.notes.push(note);
+          return json(res, 201, note);
+        }
+        if (m === "POST" && parts[3] === "release") {
+          const b = await readJson(req);
+          if (!b.releasedBy || !b.reason) return problem(res, 400, "Invalid release", "releasedBy and reason are required");
+          if (hold.status !== "open") return problem(res, 409, "Hold not open", `status is ${hold.status}`);
+          hold.status = "released";
+          hold.releasedBy = String(b.releasedBy);
+          hold.releaseReason = String(b.reason).slice(0, 2000);
+          hold.releasedAt = new Date().toISOString();
+          return json(res, 200, hold);
+        }
+      }
+      if (m === "GET" && parts[1] === "customers" && parts[2]) {
+        const c = db.customers[parts[2]];
+        if (!c) return problem(res, 404, "Customer not found", parts[2]);
+        if (parts[3] === "invoices") return json(res, 200, { items: db.invoices.filter((i) => i.customerId === c.id) });
+        if (parts.length === 3) {
+          const overdue = db.invoices.filter((i) => i.customerId === c.id && i.status === "overdue");
+          return json(res, 200, { ...c, overdueCount: overdue.length, overdueAmount: overdue.reduce((s, i) => s + i.amount, 0) });
+        }
+      }
+      if (m === "GET" && parts[1] === "orders" && parts[2] && parts.length === 3) {
+        const o = db.orders[parts[2]];
+        return o ? json(res, 200, o) : problem(res, 404, "Order not found", parts[2]);
+      }
+      if (enableAdmin && m === "POST" && url.pathname === "/v1/admin/reset") {
+        db = seed();
+        return json(res, 200, { status: "reset" });
+      }
+      return problem(res, 404, "Not found", `${m} ${url.pathname}`);
+    } catch (e) {
+      return problem(res, e.code === 413 || e.code === 400 ? e.code : 500, "Request failed", e.message);
+    }
+  };
+}
