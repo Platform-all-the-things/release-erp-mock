@@ -22,6 +22,15 @@ test("lists open credit holds", async () => {
     assert.equal(b.items.length, 5);
   });
 });
+test("lists pricing holds separately; orders carry discount fields", async () => {
+  await withServer({}, async (f) => {
+    const [, b] = await f("/v1/holds?status=open&stage=pricing");
+    assert.equal(b.items.length, 3);
+    const [, o] = await f("/v1/orders/SO-5007");
+    assert.equal(o.discountPct, 13);
+    assert.equal(o.discountLimitPct, 10);
+  });
+});
 test("customer includes overdue totals", async () => {
   await withServer({}, async (f) => {
     const [, b] = await f("/v1/customers/C-1002");
