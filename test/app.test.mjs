@@ -63,13 +63,17 @@ test("unknown ids return 404; admin reset is off by default", async () => {
 });
 test("every openapi path+method is served", async () => {
   const paths = [...openapi.matchAll(/^  (\/\S+):$/gm)].map((m) => m[1]);
-  assert.ok(paths.length >= 7);
+  assert.ok(paths.length >= 10);
   await withServer({}, async (f) => {
     for (const p of paths) {
       const url = p.replace("{id}", p.startsWith("/v1/orders") ? "SO-5001" : p.startsWith("/v1/customers") ? "C-1001" : "H-2001");
-      if (p.endsWith("/notes") || p.endsWith("/release")) continue;
+      if (p.endsWith("/notes") || p.endsWith("/release") || p.startsWith("/v1/admin/")) continue;
       assert.equal((await f(url))[0], 200, url);
     }
+  });
+  await withServer({ enableAdmin: true }, async (f) => {
+    assert.equal((await f("/v1/admin/seed-packs"))[0], 200);
+    assert.equal((await f("/v1/admin/reset", post({})))[0], 200);
   });
 });
 test("each request emits a server span named by route and joined to the caller's trace", async () => {
