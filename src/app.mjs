@@ -1,4 +1,5 @@
 import { seed } from "./data.mjs";
+import { createTelemetry, parseTraceparent, KIND } from "./telemetry.mjs";
 
 const json = (res, code, body) => {
   const text = JSON.stringify(body);
@@ -21,10 +22,25 @@ async function readJson(req) {
 }
 
 // Returns a request handler bound to its own in-memory state.
-export function createApp({ enableAdmin = false, openapi = "" } = {}) {
+export function createApp({ enableAdmin = false, openapi = "", telemetry = createTelemetry({ env: {} }) } = {}) {
   let db = seed();
 
-  return async function handle(req, res) {
+  // One server span per request, joined to the caller's trace through the traceparent header.
+  return function handle(req, res) {
+    const path = new URL(req.url, "http://x").pathname;
+    const route = path.replace(/^(\/v1\/(?:holds|customers|orders))\/[^/]+/, "$1/:id");
+    return telemetry.withSpan(`${req.method} ${route}`, {
+      kind: KIND.SERVER,
+      parent: parseTraceparent(req.headers.traceparent),
+      attributes: { "http.request.method": req.method, "url.path": path, "http.route": route },
+    }, async (span) => {
+      await route_(req, res);
+      span.setAttribute("http.response.status_code", res.statusCode);
+      if (res.statusCode >= 500) span.setError(`HTTP ${res.statusCode}`);
+    });
+  };
+
+  async function route_(req, res) {
     const url = new URL(req.url, "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
     const m = req.method;
@@ -87,5 +103,5 @@ export function createApp({ enableAdmin = false, openapi = "" } = {}) {
     } catch (e) {
       return problem(res, e.code === 413 || e.code === 400 ? e.code : 500, "Request failed", e.message);
     }
-  };
+  }
 }
