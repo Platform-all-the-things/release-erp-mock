@@ -11,7 +11,7 @@ paths:
       operationId: listHolds
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [open, released] } }
-        - { name: stage, in: query, schema: { type: string, enum: [credit] } }
+        - { name: stage, in: query, schema: { type: string, enum: [credit, pricing] } }
       responses: { "200": { description: Holds } }
   /v1/holds/{id}:
     get:
