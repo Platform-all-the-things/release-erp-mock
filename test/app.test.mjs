@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { readFileSync } from "node:fs";
 import { createApp } from "../src/app.mjs";
+import { createTelemetry } from "../src/telemetry.mjs";
 
 const openapi = readFileSync(new URL("../openapi.yaml", import.meta.url), "utf8");
 
@@ -70,4 +71,24 @@ test("every openapi path+method is served", async () => {
       assert.equal((await f(url))[0], 200, url);
     }
   });
+});
+test("each request emits a server span named by route and joined to the caller's trace", async () => {
+  const posts = [];
+  const telemetry = createTelemetry({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: "http://c:4318", OTEL_SERVICE_NAME: "erp-mock", OTEL_RESOURCE_ATTRIBUTES: "org.repo=release-erp-mock" },
+    fetchImpl: async (u, i) => { posts.push(JSON.parse(i.body)); return { ok: true }; } });
+  const server = http.createServer(createApp({ openapi, telemetry }));
+  await new Promise((r) => server.listen(0, r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    await fetch(base + "/v1/holds/H-2001", { headers: { traceparent: `00-${traceId}-00f067aa0ba902b7-01` } });
+    await fetch(base + "/v1/holds/nope");
+    await telemetry.flush();
+    const spans = posts[0].resourceSpans[0].scopeSpans[0].spans;
+    assert.equal(spans[0].name, "GET /v1/holds/:id");
+    assert.equal(spans[0].traceId, traceId);
+    assert.equal(spans[0].parentSpanId, "00f067aa0ba902b7");
+    assert.equal(spans[0].kind, 2);
+    assert.equal(spans.length, 2);
+  } finally { server.close(); }
 });
