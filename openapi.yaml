@@ -1,11 +1,16 @@
 openapi: 3.0.3
 info:
   title: Mock ERP
-  version: 0.1.0
+  version: 0.2.0
   description: Fictional order-to-cash ERP used by the Hold Desk demo. All data is invented.
 paths:
   /healthz:
     get: { operationId: health, responses: { "200": { description: ok } } }
+  /v1/seed:
+    get:
+      operationId: getActiveSeed
+      description: Returns metadata and deterministic checksum for the currently active seed pack.
+      responses: { "200": { description: Active seed pack metadata } }
   /v1/holds:
     get:
       operationId: listHolds
@@ -50,3 +55,24 @@ paths:
       operationId: getOrder
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: { "200": { description: Order }, "404": { description: Not found } }
+  /v1/admin/seed-packs:
+    get:
+      operationId: listSeedPacks
+      description: Lists available versioned seed packs. Available only when ENABLE_ADMIN=true (local/test).
+      responses: { "200": { description: Registered seed packs }, "404": { description: Admin API disabled } }
+  /v1/admin/reset:
+    post:
+      operationId: resetSeedPack
+      description: Resets in-memory state to a versioned seed pack. Available only when ENABLE_ADMIN=true (local/test).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pack: { type: string, enum: [v1, v2] }
+      responses:
+        "200": { description: State reset to requested seed pack }
+        "400": { description: Unknown seed pack or invalid JSON }
+        "404": { description: Admin API disabled }

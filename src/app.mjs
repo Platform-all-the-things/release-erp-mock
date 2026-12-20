@@ -1,4 +1,4 @@
-import { seed } from "./data.mjs";
+import { DEFAULT_SEED_PACK, getSeedPack, listSeedPacks } from "./data.mjs";
 import { createTelemetry, parseTraceparent, KIND } from "./telemetry.mjs";
 
 const json = (res, code, body) => {
@@ -22,8 +22,19 @@ async function readJson(req) {
 }
 
 // Returns a request handler bound to its own in-memory state.
-export function createApp({ enableAdmin = false, openapi = "", telemetry = createTelemetry({ env: {} }) } = {}) {
-  let db = seed();
+export function createApp({
+  enableAdmin = false,
+  defaultPack = DEFAULT_SEED_PACK,
+  openapi = "",
+  telemetry = createTelemetry({ env: {} }),
+} = {}) {
+  const initial = getSeedPack(defaultPack);
+  if (!initial) {
+    throw new Error(`Unknown default seed pack: ${defaultPack}`);
+  }
+  let db = initial.data;
+  let activeSeed = initial.meta;
+  let resetCount = 0;
 
   // One server span per request, joined to the caller's trace through the traceparent header.
   return function handle(req, res) {
@@ -45,12 +56,25 @@ export function createApp({ enableAdmin = false, openapi = "", telemetry = creat
     const parts = url.pathname.split("/").filter(Boolean);
     const m = req.method;
     try {
-      if (m === "GET" && url.pathname === "/healthz") return json(res, 200, { status: "ok" });
+      if (m === "GET" && url.pathname === "/healthz") {
+        return json(res, 200, { status: "ok", seedPack: activeSeed.id, seedVersion: activeSeed.version });
+      }
       if (m === "GET" && url.pathname === "/openapi.yaml") {
         res.writeHead(200, { "content-type": "application/yaml" });
         return res.end(openapi);
       }
       if (parts[0] !== "v1") return problem(res, 404, "Not found", url.pathname);
+
+      if (m === "GET" && url.pathname === "/v1/seed") {
+        return json(res, 200, {
+          pack: activeSeed.id,
+          version: activeSeed.version,
+          description: activeSeed.description,
+          checksum: activeSeed.checksum,
+          counts: activeSeed.counts,
+          resetCount,
+        });
+      }
 
       if (m === "GET" && parts[1] === "holds" && parts.length === 2) {
         const status = url.searchParams.get("status");
@@ -95,9 +119,30 @@ export function createApp({ enableAdmin = false, openapi = "", telemetry = creat
         const o = db.orders[parts[2]];
         return o ? json(res, 200, o) : problem(res, 404, "Order not found", parts[2]);
       }
+      if (enableAdmin && m === "GET" && url.pathname === "/v1/admin/seed-packs") {
+        return json(res, 200, { active: activeSeed.id, items: listSeedPacks() });
+      }
       if (enableAdmin && m === "POST" && url.pathname === "/v1/admin/reset") {
-        db = seed();
-        return json(res, 200, { status: "reset" });
+        const b = await readJson(req);
+        if (b !== null && typeof b !== "object") {
+          return problem(res, 400, "Invalid reset request", "body must be a JSON object");
+        }
+        const targetPack = b.pack === undefined ? defaultPack : b.pack;
+        const next = getSeedPack(targetPack);
+        if (!next) {
+          return problem(res, 400, "Unknown seed pack", `pack "${String(targetPack)}" is not registered`);
+        }
+        db = next.data;
+        activeSeed = next.meta;
+        resetCount += 1;
+        return json(res, 200, {
+          status: "reset",
+          pack: activeSeed.id,
+          version: activeSeed.version,
+          checksum: activeSeed.checksum,
+          counts: activeSeed.counts,
+          resetCount,
+        });
       }
       return problem(res, 404, "Not found", `${m} ${url.pathname}`);
     } catch (e) {

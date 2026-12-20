@@ -1,5 +1,9 @@
 // Fictional seed data. Every company, person and amount here is invented.
-export function seed() {
+import { createHash } from "node:crypto";
+
+export const DEFAULT_SEED_PACK = "v1";
+
+function buildV1() {
   const customers = {
     "C-1001": { id: "C-1001", name: "Northwind Fabrication", creditLimit: 250000, openExposure: 184000, riskTier: "B", paymentTerms: "NET30", region: "EMEA" },
     "C-1002": { id: "C-1002", name: "Contoso Marine Supply", creditLimit: 120000, openExposure: 131500, riskTier: "C", paymentTerms: "NET45", region: "APAC" },
@@ -35,4 +39,82 @@ export function seed() {
     "H-3003": { id: "H-3003", orderId: "SO-5008", customerId: "C-1003", stage: "pricing", reason: "Deep discount on a single-line order", status: "open", createdAt: "2026-12-18T13:00:00Z", notes: [] },
   };
   return { customers, invoices, orders, holds };
+}
+
+function buildV2() {
+  const base = buildV1();
+  base.orders["SO-5009"] = { id: "SO-5009", customerId: "C-1003", total: 3500, currency: "USD", lines: 1, requestedShip: "2027-01-08" };
+  base.orders["SO-5010"] = { id: "SO-5010", customerId: "C-1004", total: 48000, currency: "USD", lines: 5, requestedShip: "2026-12-27" };
+  base.holds["H-2006"] = {
+    id: "H-2006",
+    orderId: "SO-5009",
+    customerId: "C-1003",
+    stage: "credit",
+    reason: "Low-value replenishment flagged by periodic check",
+    status: "open",
+    createdAt: "2026-12-19T08:00:00Z",
+    notes: [],
+  };
+  base.holds["H-2007"] = {
+    id: "H-2007",
+    orderId: "SO-5010",
+    customerId: "C-1004",
+    stage: "credit",
+    reason: "High-value order on prepay account with overdue invoice",
+    status: "open",
+    createdAt: "2026-12-19T09:15:00Z",
+    notes: [],
+  };
+  return base;
+}
+
+const PACK_REGISTRY = {
+  v1: {
+    id: "v1",
+    version: "1.0.0",
+    description: "Default Hold Desk dataset: 5 credit holds and 3 pricing holds across 4 fictional accounts",
+    build: buildV1,
+  },
+  v2: {
+    id: "v2",
+    version: "2.0.0",
+    description: "Extended regression dataset: v1 plus low-value replenishment and high-value prepay escalation credit holds",
+    build: buildV2,
+  },
+};
+
+function computeMeta(entry, data) {
+  const checksum = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  return {
+    id: entry.id,
+    version: entry.version,
+    description: entry.description,
+    checksum,
+    counts: {
+      customers: Object.keys(data.customers).length,
+      invoices: data.invoices.length,
+      orders: Object.keys(data.orders).length,
+      holds: Object.keys(data.holds).length,
+    },
+  };
+}
+
+export function listSeedPacks() {
+  return Object.values(PACK_REGISTRY).map((entry) => computeMeta(entry, entry.build()));
+}
+
+export function getSeedPack(packId = DEFAULT_SEED_PACK) {
+  if (typeof packId !== "string") return null;
+  const entry = PACK_REGISTRY[packId];
+  if (!entry) return null;
+  const data = entry.build();
+  return { meta: computeMeta(entry, data), data };
+}
+
+export function seed(packId = DEFAULT_SEED_PACK) {
+  const pack = getSeedPack(packId);
+  if (!pack) {
+    throw new Error(`Unknown seed pack: ${packId}`);
+  }
+  return pack.data;
 }
