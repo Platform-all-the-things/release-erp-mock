@@ -1,0 +1,32 @@
+// Fictional seed data. Every company, person and amount here is invented.
+export function seed() {
+  const customers = {
+    "C-1001": { id: "C-1001", name: "Northwind Fabrication", creditLimit: 250000, openExposure: 184000, riskTier: "B", paymentTerms: "NET30", region: "EMEA" },
+    "C-1002": { id: "C-1002", name: "Contoso Marine Supply", creditLimit: 120000, openExposure: 131500, riskTier: "C", paymentTerms: "NET45", region: "APAC" },
+    "C-1003": { id: "C-1003", name: "Fabrikam Textiles", creditLimit: 80000, openExposure: 22000, riskTier: "A", paymentTerms: "NET30", region: "AMER" },
+    "C-1004": { id: "C-1004", name: "Tailspin Components", creditLimit: 60000, openExposure: 59500, riskTier: "D", paymentTerms: "PREPAY", region: "EMEA" },
+  };
+  const invoices = [
+    { id: "INV-9001", customerId: "C-1001", amount: 42000, dueDate: "2026-11-20", status: "paid" },
+    { id: "INV-9002", customerId: "C-1001", amount: 18000, dueDate: "2026-12-30", status: "open" },
+    { id: "INV-9003", customerId: "C-1002", amount: 56000, dueDate: "2026-10-15", status: "overdue" },
+    { id: "INV-9004", customerId: "C-1002", amount: 31500, dueDate: "2026-11-30", status: "overdue" },
+    { id: "INV-9005", customerId: "C-1003", amount: 22000, dueDate: "2027-01-10", status: "open" },
+    { id: "INV-9006", customerId: "C-1004", amount: 59500, dueDate: "2026-12-01", status: "overdue" },
+  ];
+  const orders = {
+    "SO-5001": { id: "SO-5001", customerId: "C-1001", total: 30000, currency: "USD", lines: 4, requestedShip: "2026-12-28" },
+    "SO-5002": { id: "SO-5002", customerId: "C-1002", total: 18000, currency: "USD", lines: 2, requestedShip: "2026-12-24" },
+    "SO-5003": { id: "SO-5003", customerId: "C-1003", total: 9000, currency: "USD", lines: 1, requestedShip: "2027-01-05" },
+    "SO-5004": { id: "SO-5004", customerId: "C-1004", total: 12000, currency: "USD", lines: 3, requestedShip: "2026-12-22" },
+    "SO-5005": { id: "SO-5005", customerId: "C-1001", total: 4000, currency: "USD", lines: 1, requestedShip: "2026-12-23" },
+  };
+  const holds = {
+    "H-2001": { id: "H-2001", orderId: "SO-5001", customerId: "C-1001", stage: "credit", reason: "Order pushes exposure close to limit", status: "open", createdAt: "2026-12-17T08:10:00Z", notes: [] },
+    "H-2002": { id: "H-2002", orderId: "SO-5002", customerId: "C-1002", stage: "credit", reason: "Exposure above credit limit; overdue invoices", status: "open", createdAt: "2026-12-17T09:30:00Z", notes: [] },
+    "H-2003": { id: "H-2003", orderId: "SO-5003", customerId: "C-1003", stage: "credit", reason: "New order flagged by automatic limit check", status: "open", createdAt: "2026-12-18T07:45:00Z", notes: [] },
+    "H-2004": { id: "H-2004", orderId: "SO-5004", customerId: "C-1004", stage: "credit", reason: "Prepay customer with overdue balance", status: "open", createdAt: "2026-12-18T10:05:00Z", notes: [] },
+    "H-2005": { id: "H-2005", orderId: "SO-5005", customerId: "C-1001", stage: "credit", reason: "Small add-on order", status: "open", createdAt: "2026-12-18T11:20:00Z", notes: [] },
+  };
+  return { customers, invoices, orders, holds };
+}

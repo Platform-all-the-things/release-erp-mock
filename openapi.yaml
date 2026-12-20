@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: Mock ERP
+  version: 0.1.0
+  description: Fictional order-to-cash ERP used by the Hold Desk demo. All data is invented.
+paths:
+  /healthz:
+    get: { operationId: health, responses: { "200": { description: ok } } }
+  /v1/holds:
+    get:
+      operationId: listHolds
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, released] } }
+        - { name: stage, in: query, schema: { type: string, enum: [credit] } }
+      responses: { "200": { description: Holds } }
+  /v1/holds/{id}:
+    get:
+      operationId: getHold
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Hold }, "404": { description: Not found } }
+  /v1/holds/{id}/notes:
+    post:
+      operationId: addHoldNote
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [author, text], properties: { author: { type: string }, text: { type: string } } } } }
+      responses: { "201": { description: Note added }, "400": { description: Invalid } }
+  /v1/holds/{id}/release:
+    post:
+      operationId: releaseHold
+      description: Releases a hold. Only the Hold Desk backend calls this, after a person approves.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [releasedBy, reason], properties: { releasedBy: { type: string }, reason: { type: string } } } } }
+      responses: { "200": { description: Released }, "409": { description: Hold not open } }
+  /v1/customers/{id}:
+    get:
+      operationId: getCustomer
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Customer with overdue totals }, "404": { description: Not found } }
+  /v1/customers/{id}/invoices:
+    get:
+      operationId: listInvoices
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Invoices } }
+  /v1/orders/{id}:
+    get:
+      operationId: getOrder
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Order }, "404": { description: Not found } }
