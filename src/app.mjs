@@ -39,7 +39,7 @@ export function createApp({
   // One server span per request, joined to the caller's trace through the traceparent header.
   return function handle(req, res) {
     const path = new URL(req.url, "http://x").pathname;
-    const route = path.replace(/^(\/v1\/(?:holds|customers|orders))\/[^/]+/, "$1/:id");
+    const route = path.replace(/^(\/v1\/(?:holds|customers|orders|quotes))\/[^/]+/, "$1/:id");
     return telemetry.withSpan(`${req.method} ${route}`, {
       kind: KIND.SERVER,
       parent: parseTraceparent(req.headers.traceparent),
@@ -118,6 +118,18 @@ export function createApp({
       if (m === "GET" && parts[1] === "orders" && parts[2] && parts.length === 3) {
         const o = db.orders[parts[2]];
         return o ? json(res, 200, o) : problem(res, 404, "Order not found", parts[2]);
+      }
+      if (m === "GET" && parts[1] === "quotes" && parts.length === 2) {
+        const status = url.searchParams.get("status");
+        const customerId = url.searchParams.get("customerId");
+        let list = Object.values(db.quotes);
+        if (status) list = list.filter((q) => q.status === status);
+        if (customerId) list = list.filter((q) => q.customerId === customerId);
+        return json(res, 200, { items: list });
+      }
+      if (m === "GET" && parts[1] === "quotes" && parts[2] && parts.length === 3) {
+        const q = db.quotes[parts[2]];
+        return q ? json(res, 200, q) : problem(res, 404, "Quote not found", parts[2]);
       }
       if (enableAdmin && m === "GET" && url.pathname === "/v1/admin/seed-packs") {
         return json(res, 200, { active: activeSeed.id, items: listSeedPacks() });

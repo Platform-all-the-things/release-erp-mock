@@ -55,6 +55,18 @@ paths:
       operationId: getOrder
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: { "200": { description: Order }, "404": { description: Not found } }
+  /v1/quotes:
+    get:
+      operationId: listQuotes
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [draft, pending_signoff] } }
+        - { name: customerId, in: query, schema: { type: string } }
+      responses: { "200": { description: Quotes } }
+  /v1/quotes/{id}:
+    get:
+      operationId: getQuote
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Quote }, "404": { description: Not found } }
   /v1/admin/seed-packs:
     get:
       operationId: listSeedPacks

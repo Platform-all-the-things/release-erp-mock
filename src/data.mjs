@@ -38,7 +38,15 @@ function buildV1() {
     "H-3002": { id: "H-3002", orderId: "SO-5007", customerId: "C-1001", stage: "pricing", reason: "Discount above approved limit", status: "open", createdAt: "2026-12-18T12:30:00Z", notes: [] },
     "H-3003": { id: "H-3003", orderId: "SO-5008", customerId: "C-1003", stage: "pricing", reason: "Deep discount on a single-line order", status: "open", createdAt: "2026-12-18T13:00:00Z", notes: [] },
   };
-  return { customers, invoices, orders, holds };
+  const quotes = {
+    "Q-4001": { id: "Q-4001", customerId: "C-1003", listPrice: 50000, currency: "USD", lines: 4, requestedDiscountPct: 10, status: "draft" },
+    "Q-4002": { id: "Q-4002", customerId: "C-1001", listPrice: 40000, currency: "USD", lines: 3, requestedDiscountPct: 14, status: "draft" },
+    "Q-4003": { id: "Q-4003", customerId: "C-1002", listPrice: 30000, currency: "USD", lines: 2, requestedDiscountPct: 15, status: "draft" },
+    "Q-4004": { id: "Q-4004", customerId: "C-1004", listPrice: 20000, currency: "USD", lines: 1, requestedDiscountPct: 3, status: "draft" },
+    "Q-4005": { id: "Q-4005", customerId: "C-1001", orderId: "SO-5007", holdId: "H-3002", listPrice: 22000, currency: "USD", lines: 3, requestedDiscountPct: 13, status: "pending_signoff" },
+    "Q-4006": { id: "Q-4006", customerId: "C-1003", listPrice: 15000, currency: "USD", lines: 1, status: "draft" },
+  };
+  return { customers, invoices, orders, holds, quotes };
 }
 
 function buildV2() {
@@ -177,6 +185,7 @@ function computeMeta(entry, data) {
       invoices: data.invoices.length,
       orders: Object.keys(data.orders).length,
       holds: Object.keys(data.holds).length,
+      quotes: Object.keys(data.quotes).length,
     },
   };
 }
