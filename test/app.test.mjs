@@ -66,7 +66,7 @@ test("every openapi path+method is served", async () => {
   assert.ok(paths.length >= 10);
   await withServer({}, async (f) => {
     for (const p of paths) {
-      const url = p.replace("{id}", p.startsWith("/v1/orders") ? "SO-5001" : p.startsWith("/v1/customers") ? "C-1001" : "H-2001");
+      const url = p.replace("{id}", p.startsWith("/v1/orders") ? "SO-5001" : p.startsWith("/v1/customers") ? "C-1001" : p.startsWith("/v1/quotes") ? "Q-4001" : "H-2001");
       if (p.endsWith("/notes") || p.endsWith("/release") || p.startsWith("/v1/admin/")) continue;
       assert.equal((await f(url))[0], 200, url);
     }
@@ -74,6 +74,35 @@ test("every openapi path+method is served", async () => {
   await withServer({ enableAdmin: true }, async (f) => {
     assert.equal((await f("/v1/admin/seed-packs"))[0], 200);
     assert.equal((await f("/v1/admin/reset", post({})))[0], 200);
+  });
+});
+test("lists and filters quotes and returns quote details", async () => {
+  await withServer({}, async (f) => {
+    const [allStatus, all] = await f("/v1/quotes");
+    assert.equal(allStatus, 200);
+    assert.equal(all.items.length, 6);
+
+    const [, pending] = await f("/v1/quotes?status=pending_signoff");
+    assert.deepEqual(pending.items.map((q) => q.id), ["Q-4005"]);
+
+    const [, custQuotes] = await f("/v1/quotes?customerId=C-1003");
+    assert.equal(custQuotes.items.length, 2);
+
+    const [q1Status, q1] = await f("/v1/quotes/Q-4001");
+    assert.equal(q1Status, 200);
+    assert.equal(q1.listPrice, 50000);
+    assert.equal(q1.requestedDiscountPct, 10);
+    assert.equal(q1.holdId, undefined);
+
+    const [q5Status, q5] = await f("/v1/quotes/Q-4005");
+    assert.equal(q5Status, 200);
+    assert.equal(q5.holdId, "H-3002");
+    assert.equal(q5.orderId, "SO-5007");
+
+    assert.equal((await f("/v1/quotes/nope"))[0], 404);
+
+    const [, seedInfo] = await f("/v1/seed");
+    assert.equal(seedInfo.counts.quotes, 6);
   });
 });
 test("each request emits a server span named by route and joined to the caller's trace", async () => {
