@@ -109,7 +109,7 @@ test("reset API loads v3 collections seed pack with overdue totals and prompt-in
     assert.equal(s3, 200);
     assert.equal(b3.pack, "v3");
     assert.equal(b3.version, "3.0.0");
-    assert.deepEqual(b3.counts, { customers: 8, invoices: 15, orders: 12, holds: 12 });
+    assert.deepEqual(b3.counts, { customers: 8, invoices: 15, orders: 12, holds: 12, quotes: 6 });
 
     const [, c1005] = await f("/v1/customers/C-1005");
     assert.equal(c1005.overdueCount, 1);
