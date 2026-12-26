@@ -83,7 +83,7 @@ paths:
             schema:
               type: object
               properties:
-                pack: { type: string, enum: [v1, v2] }
+                pack: { type: string, enum: [v1, v2, v3] }
       responses:
         "200": { description: State reset to requested seed pack }
         "400": { description: Unknown seed pack or invalid JSON }
