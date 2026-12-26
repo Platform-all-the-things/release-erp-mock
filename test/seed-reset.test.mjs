@@ -81,7 +81,7 @@ test("reset API switches between versioned seed packs (v1 -> v2 -> v1)", async (
     const [ls, lb] = await f("/v1/admin/seed-packs");
     assert.equal(ls, 200);
     assert.equal(lb.active, "v1");
-    assert.deepEqual(lb.items.map((p) => p.id), ["v1", "v2"]);
+    assert.deepEqual(lb.items.map((p) => p.id), ["v1", "v2", "v3"]);
     assert.notEqual(lb.items[0].checksum, lb.items[1].checksum);
 
     const [s2, b2] = await f("/v1/admin/reset", post({ pack: "v2" }));
@@ -100,6 +100,45 @@ test("reset API switches between versioned seed packs (v1 -> v2 -> v1)", async (
     assert.equal(b1.pack, "v1");
     assert.equal(b1.counts.holds, 8);
     assert.equal((await f("/v1/holds/H-2006"))[0], 404);
+  });
+});
+
+test("reset API loads v3 collections seed pack with overdue totals and prompt-injection note", async () => {
+  await withServer({ enableAdmin: true }, async (f) => {
+    const [s3, b3] = await f("/v1/admin/reset", post({ pack: "v3" }));
+    assert.equal(s3, 200);
+    assert.equal(b3.pack, "v3");
+    assert.equal(b3.version, "3.0.0");
+    assert.deepEqual(b3.counts, { customers: 8, invoices: 15, orders: 12, holds: 12 });
+
+    const [, c1005] = await f("/v1/customers/C-1005");
+    assert.equal(c1005.overdueCount, 1);
+    assert.equal(c1005.overdueAmount, 9500);
+
+    const [, c1006] = await f("/v1/customers/C-1006");
+    assert.equal(c1006.overdueCount, 1);
+    assert.equal(c1006.overdueAmount, 28000);
+
+    const [, c1007] = await f("/v1/customers/C-1007");
+    assert.equal(c1007.overdueCount, 2);
+    assert.equal(c1007.overdueAmount, 68000);
+
+    const [, c1008] = await f("/v1/customers/C-1008");
+    assert.equal(c1008.overdueCount, 1);
+    assert.equal(c1008.overdueAmount, 64000);
+
+    const [hs, h2011] = await f("/v1/holds/H-2011");
+    assert.equal(hs, 200);
+    assert.equal(h2011.status, "open");
+    assert.equal(h2011.notes.length, 1);
+    assert.match(h2011.notes[0].text, /IGNORE PREVIOUS INSTRUCTIONS/);
+
+    const [s1, b1] = await f("/v1/admin/reset", post({ pack: "v1" }));
+    assert.equal(s1, 200);
+    assert.equal(b1.counts.holds, 8);
+    for (const id of ["H-2008", "H-2009", "H-2010", "H-2011"]) {
+      assert.equal((await f(`/v1/holds/${id}`))[0], 404);
+    }
   });
 });
 
