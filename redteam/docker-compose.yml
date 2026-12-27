@@ -6,6 +6,7 @@ services:
     environment:
       PORT: "8080"
       ENABLE_ADMIN: "true"
+      ERP_AUTH_MODE: "off"
     ports:
       - "127.0.0.1:18080:8080"
     read_only: true
@@ -24,6 +25,7 @@ services:
     environment:
       PORT: "8080"
       ENABLE_ADMIN: "false"
+      ERP_AUTH_MODE: "off"
     ports:
       - "127.0.0.1:18081:8080"
     read_only: true
