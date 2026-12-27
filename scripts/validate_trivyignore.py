@@ -6,6 +6,8 @@ Every ignored vulnerability entry must:
   - include a non-empty rationale statement (>= 20 chars)
   - specify an expired_at ISO date (YYYY-MM-DD) in the future and <= 180 days from today
   - scope ignores via explicit non-wildcard paths
+Only the `vulnerabilities` top-level key is permitted (no unvalidated
+`misconfigurations`, `secrets`, or `licenses` suppressions).
 """
 import argparse
 import datetime
@@ -16,6 +18,8 @@ import yaml
 
 ID_RE = re.compile(r"^(CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$")
 MAX_WINDOW_DAYS = 180
+ALLOWED_TOP_KEYS = {"vulnerabilities"}
+GLOB_CHARS_RE = re.compile(r"[*?\[\]]")
 
 
 def _parse_date(val):
@@ -38,11 +42,19 @@ def validate_ignore_doc(doc, today=None):
     if not isinstance(doc, dict):
         return ["ignore file must be a YAML mapping"]
 
+    extra_keys = sorted(set(doc.keys()) - ALLOWED_TOP_KEYS)
+    if extra_keys:
+        problems.append(
+            f"disallowed top-level ignore section(s): {', '.join(extra_keys)} "
+            "(only 'vulnerabilities' is allowed)"
+        )
+
     vulns = doc.get("vulnerabilities")
     if vulns is None:
-        return []
+        return problems
     if not isinstance(vulns, list):
-        return ["vulnerabilities must be a list"]
+        problems.append("vulnerabilities must be a list")
+        return problems
 
     for idx, entry in enumerate(vulns):
         loc = f"vulnerabilities[{idx}]"
@@ -74,7 +86,7 @@ def validate_ignore_doc(doc, today=None):
         else:
             for p in paths:
                 ps = str(p or "").strip()
-                if not ps or ps in ("*", "**", "/", "./"):
+                if not ps or ps in ("*", "**", "/", "./") or GLOB_CHARS_RE.search(ps) or ".*" in ps:
                     problems.append(f"{loc} ({vid}): wildcard/blanket path {ps!r} is not allowed")
 
     return problems
