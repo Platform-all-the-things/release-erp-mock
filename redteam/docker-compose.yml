@@ -6,8 +6,9 @@ services:
     environment:
       PORT: "8080"
       ENABLE_ADMIN: "true"
+      ERP_AUTH_MODE: "off"
     ports:
-      - "18080:8080"
+      - "127.0.0.1:18080:8080"
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -24,8 +25,9 @@ services:
     environment:
       PORT: "8080"
       ENABLE_ADMIN: "false"
+      ERP_AUTH_MODE: "off"
     ports:
-      - "18081:8080"
+      - "127.0.0.1:18081:8080"
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -43,7 +45,7 @@ services:
       PORT: "8090"
       ERP_URL: "http://erp-mock:8080"
     ports:
-      - "18090:8090"
+      - "127.0.0.1:18090:8090"
     depends_on:
       erp-mock:
         condition: service_healthy
